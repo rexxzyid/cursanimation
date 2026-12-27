@@ -430,3 +430,16 @@ html.ca-hide-native * {
   white-space: nowrap;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
+.ca-building {
+  opacity: 1 !important;
+}
+.ca-build-child {
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.2, 0.75, 0.2, 1);
+  will-change: opacity, transform;
+}
+.ca-build-child-on {
+  opacity: 1;
+  transform: none;
+}

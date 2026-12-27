@@ -30,6 +30,7 @@ export const REBUILD_DEFAULTS = {
   speed: 1,
   gather: true,
   gatherDuration: 900,
+  children: true,
   revealClass: "ca-built",
   rootMargin: "0px",
   respectReducedMotion: true,
@@ -260,6 +261,7 @@ export class Rebuild {
       penRect: null,
       penCursor: null,
       guides: [],
+      childEls: this.config.children ? [...element.children] : [],
       handles: [],
       finished: false,
       minHeight: element.style.minHeight,
@@ -273,6 +275,8 @@ export class Rebuild {
     for (const media of build.media) {
       media.classList.add("ca-build-anim", "ca-build-media");
     }
+    element.classList.add("ca-building", this.config.revealClass);
+    for (const child of build.childEls) child.classList.add("ca-build-child");
     const rectEl = document.createElementNS(SVGNS, "rect");
     rectEl.setAttribute("rx", "4");
     rectEl.style.fill = color;
@@ -446,7 +450,7 @@ export class Rebuild {
       build.penPerimeter = perimeter;
     }
     const point = this.pointOnRect(build.penBox, progress * build.penPerimeter);
-    build.penCursor.style.transform = `translate3d(${Math.round(point.x)}px,${Math.round(point.y)}px,0)`;
+    build.penCursor.style.transform = `translate3d(${point.x.toFixed(1)}px,${point.y.toFixed(1)}px,0)`;
     build.penRect.setAttribute("stroke-dashoffset", String(build.penPerimeter * (1 - progress)));
     return true;
   }
@@ -464,13 +468,14 @@ export class Rebuild {
           const angle = progress * Math.PI * 4 + (index / Math.max(1, build.cursors.length)) * Math.PI * 2;
           const x = build.gatherX + Math.cos(angle) * radius;
           const y = build.gatherY + Math.sin(angle) * radius * 0.72;
-          cursor.element.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0) rotate(${Math.round(progress * 360)}deg)`;
+          cursor.element.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${Math.round(progress * 360)}deg)`;
           cursor.element.style.opacity = String(Math.min(1, progress * 3));
         });
         if (progress >= 1) {
           this.gathered = true;
           build.phase = "box";
           build.start = t;
+          element.classList.add(this.config.revealClass);
           for (const cursor of build.cursors) cursor.element.style.opacity = "1";
         }
         active = true;
@@ -484,17 +489,17 @@ export class Rebuild {
         build.rectEl.setAttribute("height", String(Math.max(0, growY - rect.top)));
         build.rectEl.setAttribute("fill-opacity", String(0.06 * eased));
         const lead = build.cursors[0];
-        if (lead) lead.element.style.transform = `translate3d(${Math.round(growX)}px,${Math.round(growY)}px,0)`;
+        if (lead) lead.element.style.transform = `translate3d(${growX.toFixed(1)}px,${growY.toFixed(1)}px,0)`;
         for (let index = 1; index < build.cursors.length; index++) {
           const cursor = build.cursors[index];
           const x = growX - index * 20;
           const y = growY - index * 14;
-          cursor.element.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`;
+          cursor.element.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
         }
         if (build.label) {
           build.label.style.opacity = String(eased);
           build.label.textContent = `${Math.round(rect.width * eased)} × ${Math.round(rect.height * eased)}`;
-          build.label.style.left = `${Math.round(growX)}px`;
+          build.label.style.left = `${growX.toFixed(1)}px`;
           build.label.style.top = `${Math.round(growY + 10)}px`;
         }
         const points = [[rect.left, rect.top], [(rect.left + growX) / 2, rect.top], [growX, rect.top], [growX, (rect.top + growY) / 2], [growX, growY], [(rect.left + growX) / 2, growY], [rect.left, growY], [rect.left, (rect.top + growY) / 2]];
@@ -504,6 +509,8 @@ export class Rebuild {
           handle.setAttribute("opacity", String(eased));
         });
         for (const guide of build.guides) guide.setAttribute("opacity", String(0.45 * eased));
+        const shown = Math.ceil(build.childEls.length * eased);
+        build.childEls.forEach((child, index) => child.classList.toggle("ca-build-child-on", index < shown));
         if (progress >= 1) {
           element.classList.add(this.config.revealClass);
           if (build.textNodes.length > 0) {
@@ -546,7 +553,7 @@ export class Rebuild {
         for (const cursor of build.cursors) {
           const x = cursor.toX + (cursor.outX - cursor.toX) * progress;
           const y = cursor.toY + (cursor.outY - cursor.toY) * progress;
-          cursor.element.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`;
+          cursor.element.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
           cursor.element.style.opacity = String(1 - progress);
         }
         build.rectEl.setAttribute("fill-opacity", String(0.06 * (1 - progress)));
@@ -576,6 +583,8 @@ export class Rebuild {
     for (const handle of build.handles) handle.remove();
     for (const entry of build.textNodes) entry.node.nodeValue = entry.text;
     build.element.style.minHeight = build.minHeight;
+    build.element.classList.remove("ca-building");
+    for (const child of build.childEls) child.classList.remove("ca-build-child", "ca-build-child-on");
     for (const media of build.media) media.classList.remove("ca-build-media", "ca-build-anim");
     this.builds.delete(build.element);
     this.pump();

@@ -106,6 +106,7 @@ export interface CursAnimationInput {
   speed?: number;
   gather?: boolean;
   gatherDuration?: number;
+  children?: boolean;
   elastic?: Partial<ElasticOptions>;
   magnetic?: boolean | Partial<MagneticOptions>;
   swarm?: boolean | Partial<SwarmOptions>;
@@ -169,6 +170,7 @@ export interface RebuildOptions {
   speed?: number;
   gather?: boolean;
   gatherDuration?: number;
+  children?: boolean;
   revealClass?: string;
   rootMargin?: string;
   respectReducedMotion?: boolean;
