@@ -1915,11 +1915,11 @@ var Rebuild = class {
           handle.setAttribute("opacity", String(eased));
         });
         for (const guide of build.guides) guide.setAttribute("opacity", String(0.45 * eased));
-        const shown = Math.ceil(build.childEls.length * eased);
-        build.childEls.forEach((child, index) => child.classList.toggle("ca-build-child-on", index < shown));
         if (progress >= 1) {
           element.classList.add(this.config.revealClass);
+          for (const child of build.childEls) child.classList.add("ca-build-child-on");
           if (build.textNodes.length > 0) {
+            for (const child of build.childEls) child.classList.remove("ca-build-child-on");
             build.phase = "type";
             build.phaseStart = t;
           } else {
@@ -1930,7 +1930,15 @@ var Rebuild = class {
         active = true;
       } else if (build.phase === "type") {
         const progress = clamp2((t - build.phaseStart) / build.typeDuration, 0, 1);
+        const shown = Math.ceil(build.childEls.length * progress);
+        build.childEls.forEach((child, index) => child.classList.toggle("ca-build-child-on", index < shown));
         this.type(build, progress);
+        const lead = build.cursors[0];
+        if (lead && build.caret && build.caret.parentNode) {
+          const caretRect = build.caret.getBoundingClientRect();
+          const offset = scrollOffsets();
+          lead.element.style.transform = `translate3d(${(caretRect.left + offset.x).toFixed(1)}px,${(caretRect.top + offset.y).toFixed(1)}px,0)`;
+        }
         if (progress >= 1) {
           if (build.caret) {
             build.caret.remove();
