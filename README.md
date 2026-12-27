@@ -66,12 +66,18 @@ CursAnimation.rebuild({
   charDelay: 9,
   maxTypeDuration: 980,
   pen: true,
+  guides: true,
+  handles: true,
+  names: true,
+  speed: 1,
+  gather: true,
+  gatherDuration: 900,
   stagger: 60,
   maxConcurrent: 2
 });
 ```
 
-Useful options: `selector`, `revealClass`, `once`, `threshold`, `duration`, `agents`, `color` (`"auto"` or a CSS color), `autoDark`, `autoLight`, `colors`, `label`, `stagger`, `maxConcurrent`, `typeText`, `typeSelector`, `charDelay`, `maxTypeDuration`, `pen`, `rootMargin`.
+Useful options: `selector`, `revealClass`, `once`, `threshold`, `duration`, `agents`, `color` (`"auto"` or a CSS color), `autoDark`, `autoLight`, `colors`, `label`, `stagger`, `maxConcurrent`, `typeText`, `typeSelector`, `charDelay`, `maxTypeDuration`, `pen`, `guides`, `handles`, `names`, `speed` (0.25-3), `gather`, `gatherDuration`, `rootMargin`.
 
 ## API
 

@@ -24,6 +24,12 @@ export const REBUILD_DEFAULTS = {
   charDelay: 16,
   maxTypeDuration: 1600,
   pen: true,
+  guides: true,
+  handles: true,
+  names: true,
+  speed: 1,
+  gather: true,
+  gatherDuration: 900,
   revealClass: "ca-built",
   rootMargin: "0px",
   respectReducedMotion: true,
@@ -61,8 +67,13 @@ function resolveOptions(options) {
   config.stagger = Math.max(0, Number(config.stagger) || 0);
   config.charDelay = Math.max(4, Number(config.charDelay) || REBUILD_DEFAULTS.charDelay);
   config.maxTypeDuration = Math.max(200, Number(config.maxTypeDuration) || REBUILD_DEFAULTS.maxTypeDuration);
-  config.agents = Math.min(3, Math.max(1, Math.round(Number(config.agents) || 1)));
+  config.agents = Math.min(8, Math.max(1, Math.round(Number(config.agents) || 1)));
   config.maxConcurrent = Math.max(1, Math.round(Number(config.maxConcurrent) || 1));
+  config.speed = Math.min(3, Math.max(0.25, Number(config.speed) || 1));
+  config.gatherDuration = Math.min(4000, Math.max(0, Number(config.gatherDuration) || 0));
+  config.duration = config.duration / config.speed;
+  config.charDelay = config.charDelay / config.speed;
+  config.maxTypeDuration = config.maxTypeDuration / config.speed;
   return config;
 }
 
@@ -233,7 +244,7 @@ export class Rebuild {
       element,
       rect,
       color,
-      phase: "box",
+      phase: this.config.gather && this.config.gatherDuration > 0 && !this.gathered ? "gather" : "box",
       start: Math.max(now(), this.lastStart + this.config.stagger),
       phaseStart: 0,
       typeDuration: 0,
@@ -248,9 +259,13 @@ export class Rebuild {
       label: null,
       penRect: null,
       penCursor: null,
+      guides: [],
+      handles: [],
       finished: false,
       minHeight: element.style.minHeight,
     };
+    build.gatherX = rect.left + rect.width / 2;
+    build.gatherY = rect.top + rect.height / 2;
     build.typeDuration = clamp(build.textNodes.reduce((sum, entry) => sum + entry.text.length, 0) * this.config.charDelay, 260, this.config.maxTypeDuration);
     this.lastStart = build.start;
     element.style.minHeight = `${Math.round(viewport.height)}px`;
@@ -270,6 +285,30 @@ export class Rebuild {
     this.svg.appendChild(rectEl);
     build.rectEl = rectEl;
     for (let index = 0; index < this.config.agents; index++) build.cursors.push(this.makeCursor(rect, index));
+    if (this.config.guides) {
+      for (const [x1, y1, x2, y2] of [[rect.left, 0, rect.left, rect.bottom], [0, rect.top, rect.right, rect.top], [rect.right, 0, rect.right, rect.bottom], [0, rect.bottom, rect.right, rect.bottom]]) {
+        const line = document.createElementNS(SVGNS, "line");
+        line.setAttribute("x1", String(x1));
+        line.setAttribute("y1", String(y1));
+        line.setAttribute("x2", String(x2));
+        line.setAttribute("y2", String(y2));
+        line.setAttribute("class", "ca-rebuild-guide");
+        line.style.stroke = color;
+        this.svg.appendChild(line);
+        build.guides.push(line);
+      }
+    }
+    if (this.config.handles) {
+      for (let index = 0; index < 8; index++) {
+        const handle = document.createElementNS(SVGNS, "rect");
+        handle.setAttribute("width", "7");
+        handle.setAttribute("height", "7");
+        handle.setAttribute("class", "ca-rebuild-handle");
+        handle.style.stroke = color;
+        this.svg.appendChild(handle);
+        build.handles.push(handle);
+      }
+    }
     if (this.config.label && rect.width * rect.height >= this.config.labelMinArea) {
       const label = createElement("div", "ca-rebuild-label", this.layer);
       label.textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)}`;
@@ -296,7 +335,7 @@ export class Rebuild {
 
   makeCursor(rect, index) {
     const color = this.palette[(Math.random() * this.palette.length) | 0];
-    const shape = index === 0 ? "cross" : index === 1 ? "arrow" : "pen";
+    const shape = "cross";
     const element = createElement("div", "ca-rebuild-cursor", this.layer);
     const svg = document.createElementNS(SVGNS, "svg");
     svg.setAttribute("width", "28");
@@ -306,6 +345,11 @@ export class Rebuild {
     const [hx, hy] = CURSOR_HOTSPOTS[shape];
     svg.style.transform = `translate(${-hx}px,${-hy}px)`;
     element.appendChild(svg);
+    if (this.config.names) {
+      const tag = createElement("span", "ca-rebuild-name", element);
+      tag.textContent = ["Rexx", "Elaina", "Muse", "Nova", "Kira", "Sora", "Luna", "Arka"][index % 8];
+      tag.style.background = color;
+    }
     return {
       element,
       toX: rect.right - index * 20,
@@ -413,7 +457,24 @@ export class Rebuild {
     let active = false;
     for (const [element, build] of this.builds) {
       if (build.finished) continue;
-      if (build.phase === "box") {
+      if (build.phase === "gather") {
+        const progress = clamp((t - build.start) / (this.config.gatherDuration / this.config.speed), 0, 1);
+        const radius = 46 + Math.sin(progress * Math.PI) * 34;
+        build.cursors.forEach((cursor, index) => {
+          const angle = progress * Math.PI * 4 + (index / Math.max(1, build.cursors.length)) * Math.PI * 2;
+          const x = build.gatherX + Math.cos(angle) * radius;
+          const y = build.gatherY + Math.sin(angle) * radius * 0.72;
+          cursor.element.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0) rotate(${Math.round(progress * 360)}deg)`;
+          cursor.element.style.opacity = String(Math.min(1, progress * 3));
+        });
+        if (progress >= 1) {
+          this.gathered = true;
+          build.phase = "box";
+          build.start = t;
+          for (const cursor of build.cursors) cursor.element.style.opacity = "1";
+        }
+        active = true;
+      } else if (build.phase === "box") {
         const progress = clamp((t - build.start) / this.config.duration, 0, 1);
         const eased = easeInOut(progress);
         const rect = build.rect;
@@ -430,7 +491,19 @@ export class Rebuild {
           const y = growY - index * 14;
           cursor.element.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`;
         }
-        if (build.label) build.label.style.opacity = String(eased);
+        if (build.label) {
+          build.label.style.opacity = String(eased);
+          build.label.textContent = `${Math.round(rect.width * eased)} × ${Math.round(rect.height * eased)}`;
+          build.label.style.left = `${Math.round(growX)}px`;
+          build.label.style.top = `${Math.round(growY + 10)}px`;
+        }
+        const points = [[rect.left, rect.top], [(rect.left + growX) / 2, rect.top], [growX, rect.top], [growX, (rect.top + growY) / 2], [growX, growY], [(rect.left + growX) / 2, growY], [rect.left, growY], [rect.left, (rect.top + growY) / 2]];
+        build.handles.forEach((handle, index) => {
+          handle.setAttribute("x", String(points[index][0] - 3.5));
+          handle.setAttribute("y", String(points[index][1] - 3.5));
+          handle.setAttribute("opacity", String(eased));
+        });
+        for (const guide of build.guides) guide.setAttribute("opacity", String(0.45 * eased));
         if (progress >= 1) {
           element.classList.add(this.config.revealClass);
           if (build.textNodes.length > 0) {
@@ -480,6 +553,8 @@ export class Rebuild {
         build.rectEl.setAttribute("stroke-opacity", String(1 - progress));
         if (build.penRect) build.penRect.setAttribute("stroke-opacity", String(1 - progress));
         if (build.label) build.label.style.opacity = String(1 - progress);
+        for (const guide of build.guides) guide.setAttribute("opacity", String(0.45 * (1 - progress)));
+        for (const handle of build.handles) handle.setAttribute("opacity", String(1 - progress));
         if (progress >= 1) {
           build.finished = true;
           this.clearBuild(build);
@@ -497,6 +572,8 @@ export class Rebuild {
     if (build.rectEl) build.rectEl.remove();
     if (build.penRect) build.penRect.remove();
     if (build.penCursor) build.penCursor.remove();
+    for (const guide of build.guides) guide.remove();
+    for (const handle of build.handles) handle.remove();
     for (const entry of build.textNodes) entry.node.nodeValue = entry.text;
     build.element.style.minHeight = build.minHeight;
     for (const media of build.media) media.classList.remove("ca-build-media", "ca-build-anim");

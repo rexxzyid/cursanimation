@@ -453,3 +453,25 @@ html.ca-hide-native * {
     opacity: 0;
   }
 }
+
+.ca-rebuild-guide {
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.ca-rebuild-handle {
+  fill: #fff;
+  stroke-width: 1.5;
+}
+
+.ca-rebuild-name {
+  position: absolute;
+  left: 14px;
+  top: 16px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #fff;
+  font: 600 10px/15px Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}

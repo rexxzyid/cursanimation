@@ -35,7 +35,7 @@ test("rebuild types text, reveals the element and cleans up cursors", () => {
   setup('<div class="reveal"><h2>Hello there</h2><p>Some body text</p></div>');
   const element = env.document.querySelector(".reveal");
   const heading = element.querySelector("h2");
-  controller = CursAnimation.rebuild({
+  controller = CursAnimation.rebuild({ gather: false,
     selector: ".reveal",
     revealClass: "visible",
     duration: 200,
@@ -60,7 +60,7 @@ test("rebuild types text, reveals the element and cleans up cursors", () => {
 test("rebuild hides on leave and replays on return", () => {
   setup('<div class="reveal"><h2>Title</h2></div>');
   const element = env.document.querySelector(".reveal");
-  controller = CursAnimation.rebuild({
+  controller = CursAnimation.rebuild({ gather: false,
     selector: ".reveal",
     revealClass: "visible",
     duration: 120,
@@ -81,7 +81,7 @@ test("rebuild hides on leave and replays on return", () => {
 test("leaving mid-build restores the original text", () => {
   setup('<div class="reveal"><h2>Hello there</h2><p>Some body text</p></div>');
   const element = env.document.querySelector(".reveal");
-  controller = CursAnimation.rebuild({
+  controller = CursAnimation.rebuild({ gather: false,
     selector: ".reveal",
     revealClass: "visible",
     duration: 160,
@@ -103,7 +103,7 @@ test("typeSelector only types inside matching elements", () => {
   setup('<div class="reveal"><h2>Typed heading</h2><button>Static button</button></div>');
   const element = env.document.querySelector(".reveal");
   const button = element.querySelector("button");
-  controller = CursAnimation.rebuild({
+  controller = CursAnimation.rebuild({ gather: false,
     selector: ".reveal",
     revealClass: "visible",
     duration: 120,
@@ -125,7 +125,7 @@ test("media is hidden while typing and revealed after the pen stroke", () => {
   setup('<div class="reveal"><p>Caption text</p><img src="a.png"></div>');
   const element = env.document.querySelector(".reveal");
   const image = element.querySelector("img");
-  controller = CursAnimation.rebuild({
+  controller = CursAnimation.rebuild({ gather: false,
     selector: ".reveal",
     revealClass: "visible",
     duration: 100,
@@ -139,4 +139,32 @@ test("media is hidden while typing and revealed after the pen stroke", () => {
   assert.ok(image.classList.contains("ca-build-media"));
   advance(2000);
   assert.equal(image.classList.contains("ca-build-media"), false);
+});
+
+test("rebuild draws guides, handles, named cursors and a live size badge", () => {
+  setup('<div class="reveal"><h2>Swarm</h2></div>');
+  const element = env.document.querySelector(".reveal");
+  controller = CursAnimation.rebuild({ gather: false, selector: ".reveal", revealClass: "visible", duration: 200, stagger: 0, agents: 4, speed: 2 });
+  env.intersect(element, 1);
+  advance(80);
+  assert.equal(env.document.querySelectorAll(".ca-rebuild-guide").length, 4);
+  assert.equal(env.document.querySelectorAll(".ca-rebuild-handle").length, 8);
+  assert.equal(env.document.querySelectorAll(".ca-rebuild-name").length, 4);
+  assert.match(env.document.querySelector(".ca-rebuild-label").textContent, /\d+ × \d+/);
+  advance(2500);
+  assert.equal(env.document.querySelectorAll(".ca-rebuild-guide").length, 0);
+  assert.equal(env.document.querySelectorAll(".ca-rebuild-handle").length, 0);
+});
+
+test("rebuild gathers crosshairs in an orbit before building", () => {
+  setup('<div class="reveal"><h2>Orbit</h2></div>');
+  const element = env.document.querySelector(".reveal");
+  controller = CursAnimation.rebuild({ selector: ".reveal", revealClass: "visible", duration: 200, stagger: 0, agents: 5, gatherDuration: 600 });
+  env.intersect(element, 1);
+  advance(200);
+  const cursors = [...env.document.querySelectorAll(".ca-rebuild-cursor")];
+  assert.equal(cursors.length, 5);
+  assert.ok(cursors.every((cursor) => cursor.style.transform.includes("rotate")));
+  advance(3000);
+  assert.ok(element.classList.contains("visible"));
 });
